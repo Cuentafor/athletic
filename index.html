@@ -240,7 +240,7 @@ a.lnk{text-decoration:none}
 .bn .in{color:var(--green);font-size:.74rem;font-weight:700;margin-left:6px}
 
 /* ---------- Club: plantilla y noticias ---------- */
-.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px;margin:0 0 14px}
+.seg2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px;margin:0 0 14px}
 .seg2 button{min-height:44px;border-radius:12px;font-weight:700;font-size:.9rem;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:6px}
 .seg2 button.on{background:var(--red);color:#fff;box-shadow:0 0 16px var(--redglow)}
 .pl{display:grid;grid-template-columns:44px 1fr auto 14px;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -262,6 +262,27 @@ a.lnk{text-decoration:none}
 .news p{margin:6px 0 0;font-size:.86rem;color:var(--ink2);line-height:1.4}
 .nw-go{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:.8rem;font-weight:700;color:var(--red)}
 .tag.vid{background:rgba(255,46,63,.15);color:var(--red)}
+/* Calendario de la temporada y jornadas */
+.bal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 6px}
+.bal div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center}
+.bal b{display:block;font-family:var(--disp);font-weight:900;font-size:2rem;line-height:1}
+.bal span{font-size:.64rem;font-weight:700;letter-spacing:.12em;color:var(--ink2)}
+.bal .w b{color:var(--green)} .bal .l b{color:var(--red)}
+.ssn{grid-template-columns:52px 1fr auto}
+.ssn .r-st{align-items:center}
+.ssn .sdd{font-family:var(--disp);font-weight:900;font-size:1.5rem;line-height:1}
+.ssn .r-st small{text-align:center}
+.rb{font-family:var(--disp);font-weight:900;font-size:1rem;width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+.rb.pre{font-family:var(--body);font-size:.72rem;font-weight:700;width:auto;padding:0 8px;color:var(--ink2);background:rgba(255,255,255,.06)}
+.next-mark{scroll-margin-top:140px}
+.jnav{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:8px;margin:0 0 6px}
+.jnav .ib{width:52px;height:52px}
+.jnav .ib[disabled]{opacity:.3}
+.jt{text-align:center}
+.jt b{display:block;font-family:var(--disp);font-weight:900;font-size:1.8rem;letter-spacing:.06em;line-height:1}
+.jt span{font-size:.8rem;color:var(--ink2);font-weight:500}
+.jnow{display:block;margin:4px auto 0;color:var(--red);font-weight:700;font-size:.82rem;padding:6px 10px}
+
 /* Ficha del jugador */
 #sheet{position:fixed;inset:0;z-index:55;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 #sheet[hidden]{display:none}
@@ -349,6 +370,7 @@ a.lnk{text-decoration:none}
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 </defs></svg>
 
@@ -404,6 +426,7 @@ const U = {
   table: lg => `${API}/v2/sports/soccer/${lg}/standings`,
   sum: (lg, id) => `${API}/site/v2/sports/soccer/${lg}/summary?event=${id}`,
   roster: () => `${API}/site/v2/sports/soccer/${CONFIG.FAV_LEAGUE}/teams/${CONFIG.FAV_ID}/roster`,
+  sched: (lg, fix) => `${API}/site/v2/sports/soccer/${lg}/teams/${CONFIG.FAV_ID}/schedule${fix ? '?fixture=true' : ''}`,
   news: () => `${API}/site/v2/sports/soccer/${CONFIG.FAV_LEAGUE}/news?team=${CONFIG.FAV_ID}`
 };
 const NAME_FIX = {
@@ -423,7 +446,7 @@ function histSet(kind, st, url) { try { history[kind](st, '', url); return true;
 const S = {
   screen: 'home', tab: 'home', league: (LEAGUES[storeGet('league')] ? storeGet('league') : 'esp.1'),
   tok: 0, updated: null, offline: false, audioOk: false, favLive: false,
-  clubTab: 'squad', squad: [], match: null, mtab: 'sum', lineSide: null, lastMatch: null, pushed: false
+  clubTab: 'squad', jIdx: {}, jShown: {}, squad: [], match: null, mtab: 'sum', lineSide: null, lastMatch: null, pushed: false
 };
 
 /* ---------- Almacenamiento ---------- */
@@ -1062,10 +1085,64 @@ function openPlayer(id) {
 }
 function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
 
+/* ---------- Temporada del Athletic ---------- */
+async function favSeason() {
+  const reqs = [];
+  CONFIG.FAV_LEAGUES.forEach(lg => { reqs.push([lg, U.sched(lg, false)]); reqs.push([lg, U.sched(lg, true)]); });
+  const res = await Promise.allSettled(reqs.map(([lg, u]) => getJSON(u, 30 * 60e3, false).then(j => (j.events || []).map(e => normEvent(e, lg)))));
+  if (res.every(r => r.status === 'rejected')) throw res[0].reason;
+  const seen = new Set(), out = [];
+  res.forEach(r => r.status === 'fulfilled' && r.value.forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); out.push(e); } }));
+  return out.sort((a, b) => a.date - b.date);
+}
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function seasonView(evs) {
+  if (!evs.length) return emptyBox('cal', 'El calendario de la temporada no está disponible ahora mismo.');
+  const done = evs.filter(e => e.state === 'post' && !isOff(e) && (e.home.fav || e.away.fav));
+  const cnt = { w: 0, d: 0, l: 0 };
+  done.forEach(e => { const r = resultOf(e)[0]; cnt[r === 'r-w' ? 'w' : r === 'r-d' ? 'd' : 'l']++; });
+  let html = `<div class="bal"><div class="w"><b>${cnt.w}</b><span>VICTORIAS</span></div><div><b>${cnt.d}</b><span>EMPATES</span></div><div class="l"><b>${cnt.l}</b><span>DERROTAS</span></div></div>`;
+  let month = '', marked = false;
+  evs.forEach(e => {
+    reg(e);
+    const m = `${MONTHS[e.date.getMonth()]} ${e.date.getFullYear()}`;
+    if (m !== month) { month = m; html += `<div class="dayh">${cap(m)}</div>`; }
+    const sc = e.state !== 'pre' && !isOff(e), hs = +e.home.score, as = +e.away.score;
+    const t = (x, me, ot) => `<div class="r-t${e.state === 'post' && sc ? (me > ot ? ' win' : me < ot ? ' lose' : '') : ''}">${crest(x.logo, 'sm')}<span class="r-n">${esc(x.name)}</span><b class="r-s">${sc ? esc(x.score) : ''}</b></div>`;
+    let badge;
+    if (e.state === 'post' && sc) { const r = resultOf(e); badge = `<span class="rb res ${r[0]}">${r[1][0]}</span>`; }
+    else if (e.state === 'in') badge = `<span class="st live"><i class="dot"></i></span>`;
+    else badge = `<span class="rb pre">${isOff(e) ? 'APLAZ.' : hhmm(e.date)}</span>`;
+    const isNext = !marked && e.state !== 'post';
+    if (isNext) marked = true;
+    html += `<button class="row ssn${isNext ? ' next-mark fav' : ''}"${isNext ? ' id="nextmatch"' : ''} data-match="${mref(e)}">
+      <div class="r-st"><span class="sdd">${e.date.getDate()}</span><small>${esc(e.lg === 'esp.1' ? 'LaLiga' : compLabel(e.lg))}</small></div>
+      <div class="r-teams">${t(e.home, hs, as)}${t(e.away, as, hs)}</div>${badge}</button>`;
+  });
+  return html;
+}
+/* Jornadas de liga a partir de los días con partidos (ESPN no da el número de jornada) */
+function jornadas(cal) {
+  const out = [];
+  cal.forEach((d, i) => {
+    const dt = fromYMD(d), prev = i ? fromYMD(cal[i - 1]) : null;
+    const gap = prev ? Math.round((dt - prev) / 86400000) : 99;
+    if (!out.length || gap > 1 || dt.getDay() === 2 || dt.getDay() === 5) out.push([]);
+    out[out.length - 1].push(d);
+  });
+  return out;
+}
+function currentJornada(blocks) {
+  const t = todayYMD();
+  const i = blocks.findIndex(b => b[b.length - 1] >= t);
+  return i === -1 ? blocks.length - 1 : i;
+}
+
 /* ---------- Pantallas: carga ---------- */
 const LOAD = {
   async club() {
     if (S.clubTab === 'news') return { news: await news() };
+    if (S.clubTab === 'season') return { season: await favSeason() };
     S.squad = await squad();
     return { squad: S.squad };
   },
@@ -1107,12 +1184,19 @@ const LOAD = {
       return { groups, nextRound: groups.size ? null : (rounds.find(r => r.start > new Date()) || null) };
     }
     const tb = await board(S.league, t);
-    let days = tb.calendar.filter(d => d >= t).slice(0, 6);
-    if (!days.length) days = [t, ...fallbackDays(1, 8)];
-    const res = await Promise.allSettled(days.map(d => board(S.league, d)));
+    const blocks = jornadas(tb.calendar);
+    if (!blocks.length) {
+      const res = await Promise.allSettled([t, ...fallbackDays(1, 8)].map(d => board(S.league, d)));
+      const evs = res.flatMap(r => r.status === 'fulfilled' ? r.value.events : []).filter(e => e.state === 'pre').sort((a, b) => a.date - b.date);
+      return { groups: group(evs) };
+    }
+    const cur = currentJornada(blocks);
+    let idx = S.jIdx[S.league]; if (idx == null || idx < 0 || idx >= blocks.length) idx = cur;
+    S.jShown[S.league] = idx;
+    const res = await Promise.allSettled(blocks[idx].map(d => board(S.league, d)));
     if (res.every(r => r.status === 'rejected')) throw new Error('sin datos');
-    const evs = res.flatMap(r => r.status === 'fulfilled' ? r.value.events : []).filter(e => e.state === 'pre').sort((a, b) => a.date - b.date);
-    return { groups: group(evs) };
+    const evs = res.flatMap(r => r.status === 'fulfilled' ? r.value.events : []).sort((a, b) => a.date - b.date);
+    return { groups: group(evs), jor: { idx, cur, total: blocks.length, days: blocks[idx] } };
   },
   async match() {
     const { lg, id, day } = S.match;
@@ -1128,8 +1212,8 @@ const LOAD = {
 /* ---------- Pantallas: vistas ---------- */
 const VIEW = {
   club(d) {
-    const seg = `<div class="seg2"><button class="${S.clubTab === 'squad' ? 'on' : ''}" data-club="squad">${ico('users')}Plantilla</button><button class="${S.clubTab === 'news' ? 'on' : ''}" data-club="news">${ico('news')}Noticias</button></div>`;
-    return { html: seg + (d.news ? newsView(d.news) : squadView(d.squad)) };
+    const seg = `<div class="seg2"><button class="${S.clubTab === 'squad' ? 'on' : ''}" data-club="squad">${ico('users')}Plantilla</button><button class="${S.clubTab === 'season' ? 'on' : ''}" data-club="season">${ico('cal')}Temporada</button><button class="${S.clubTab === 'news' ? 'on' : ''}" data-club="news">${ico('news')}Noticias</button></div>`;
+    return { html: seg + (d.news ? newsView(d.news) : d.season ? seasonView(d.season) : squadView(d.squad)) };
   },
   home({ sum, row, today, last }) {
     let html = offlineBanner() + hero(sum);
@@ -1186,8 +1270,18 @@ const VIEW = {
       ${zones.length ? `<ul class="legend">${zones.map(z => `<li><i style="background:${z.color}"></i>${esc(z.text)}</li>`).join('')}</ul>` : ''}`;
     return { html };
   },
-  cal({ groups, nextRound }) {
+  cal({ groups, nextRound, jor }) {
     const lgName = LEAGUES[S.league].long;
+    if (jor) {
+      const a = fromYMD(jor.days[0]), b = fromYMD(jor.days[jor.days.length - 1]);
+      let html = `<div class="jnav"><button class="ib" data-jor="-1" aria-label="Jornada anterior"${jor.idx === 0 ? ' disabled' : ''}>${ico('prev')}</button>
+        <div class="jt"><b>JORNADA ${jor.idx + 1}</b><span>${esc(dateRange(a, b))}</span></div>
+        <button class="ib" data-jor="1" aria-label="Jornada siguiente"${jor.idx >= jor.total - 1 ? ' disabled' : ''}>${ico('chev')}</button></div>
+        ${jor.idx !== jor.cur ? `<button class="jnow" data-jor="now">Ir a la jornada actual</button>` : ''}`;
+      if (!groups.size) return { html: html + emptyBox('cal', 'No hay partidos en esta jornada.') };
+      for (const [k, evs] of groups) html += `<div class="dayh">${esc(dayLabel(fromYMD(k)))}</div>` + evs.map(matchRow).join('');
+      return { html };
+    }
     if (!groups.size) {
       let msg = `No hay partidos de ${lgName} en los próximos días.`;
       if (nextRound) msg += ` Próxima ronda: ${nextRound.name}, a partir del ${longDate(nextRound.start).toLowerCase()}.`;
@@ -1244,6 +1338,7 @@ async function show(screen, quiet) {
     S.updated = Date.now();
     const v = VIEW[screen](data);
     paintContent((screen !== 'home' ? offlineBanner() : '') + v.html, !quiet);
+    if (!quiet && screen === 'club' && S.clubTab === 'season') { const n = $('#nextmatch'); if (n) n.scrollIntoView({ block: 'start' }); }
     tickCountdowns();
   } catch (e) {
     if (tok !== S.tok) return;
@@ -1362,10 +1457,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 /* ---------- Toques ---------- */
 document.addEventListener('click', ev => {
   if (ev.target.id === 'sheet') return closeSheet();
-  const b = ev.target.closest('[data-match],[data-share],[data-tab],[data-lg],[data-act],[data-mtab],[data-side],[data-club],[data-player]');
+  const b = ev.target.closest('[data-match],[data-share],[data-tab],[data-lg],[data-act],[data-mtab],[data-side],[data-club],[data-player],[data-jor]');
   if (!b) return;
   const d = b.dataset;
   if (d.player) return openPlayer(d.player);
+  if (d.jor) {
+    if (b.disabled) return;
+    if (d.jor === 'now') S.jIdx[S.league] = null;
+    else S.jIdx[S.league] = (S.jShown[S.league] ?? 0) + (+d.jor);
+    return show('cal');
+  }
   if (d.club) { if (S.clubTab !== d.club) { S.clubTab = d.club; show('club'); } return; }
   if (d.match) { const [lg, id, day] = d.match.split('|'); return openMatch(lg, id, day); }
   if (d.share !== undefined && d.share !== '') return shareEvent(d.share);
