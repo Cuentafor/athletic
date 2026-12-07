@@ -102,6 +102,7 @@ main{padding:14px 14px calc(100px + env(safe-area-inset-bottom));max-width:640px
 .h-btns.one{grid-template-columns:1fr}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;font-weight:700;font-size:.95rem;padding:0 14px}
 .btn .ic{font-size:1.15rem}
+a.btn{text-decoration:none;color:inherit}
 .btn.red{background:var(--red);color:#fff;box-shadow:0 0 22px var(--redglow)}
 .btn.ghost{background:rgba(255,255,255,.07);border:1px solid var(--line)}
 .btn.wide{width:100%;margin-top:12px}
@@ -120,6 +121,7 @@ main{padding:14px 14px calc(100px + env(safe-area-inset-bottom));max-width:640px
 .p-stats span{font-size:.64rem;font-weight:700;letter-spacing:.12em;color:var(--ink2)}
 .zone{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.8rem;color:var(--ink2);font-weight:500}
 .zone i{width:10px;height:10px;border-radius:3px;flex:none}
+a.lnk{text-decoration:none}
 .lnk{display:inline-flex;align-items:center;gap:6px;color:var(--red);font-weight:700;font-size:.88rem;margin-top:12px;padding:4px 0}
 .c-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .res{font-family:var(--disp);font-weight:900;font-size:.95rem;letter-spacing:.1em;padding:4px 10px;border-radius:8px}
@@ -346,6 +348,7 @@ main{padding:14px 14px calc(100px + env(safe-area-inset-bottom));max-width:640px
   <symbol id="i-news" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M7.5 8.5h9"/><path d="M7.5 12h9"/><path d="M7.5 15.5h5"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 </defs></svg>
 
@@ -800,7 +803,8 @@ function hero(sum) {
     ${!sc && !isOff(main) ? countdown(main.date) : ''}
     <div class="h-when">${esc(dayLabel(main.date))} · ${hhmm(main.date)}${main.venue ? ' · ' + esc(main.venue) : ''}</div>
     ${hint}
-    <div class="h-btns"><button class="btn red" data-match="${mref(main)}">${ico('stats')}Ver partido</button><button class="btn ghost" data-share="${main.id}">${ico('share')}Compartir</button></div>
+    ${main.state === 'post' && !isOff(main) ? `<div class="h-btns one">${videoBtns(main)}</div>` : ''}
+    <div class="h-btns"><button class="btn ${main.state === 'post' ? 'ghost' : 'red'}" data-match="${mref(main)}">${ico('stats')}Ver partido</button><button class="btn ghost" data-share="${main.id}">${ico('share')}Compartir</button></div>
   </section>`;
 }
 function compSelector() {
@@ -931,6 +935,30 @@ function timeline(e) {
   }).join('')}</section>`;
 }
 function matchPane(e, sum) { return S.mtab === 'stats' ? statsView(e, sum) : S.mtab === 'line' ? lineupView(e, sum) : timeline(e); }
+
+/* ---------- Resumen en vídeo (NouTube / YouTube) ---------- */
+const NOUTUBE_PKG = 'jp.nonbili.noutube';
+const isAndroid = /Android/i.test(navigator.userAgent);
+function ytUrl(e) {
+  const strip = n => String(n).replace(/\s+(Club|CF|FC)$/i, '');
+  const q = `${strip(e.home.name)} ${strip(e.away.name)} resumen ${e.date.getFullYear()}`;
+  return 'https://m.youtube.com/results?search_query=' + encodeURIComponent(q);
+}
+/* En Android intenta abrir NouTube; si no está instalado, se abre YouTube normal */
+function noutubeUrl(e) {
+  const yt = ytUrl(e);
+  if (!isAndroid) return yt;
+  return 'intent://' + yt.replace(/^https:\/\//, '') + '#Intent;scheme=https;package=' + NOUTUBE_PKG +
+    ';S.browser_fallback_url=' + encodeURIComponent(yt) + ';end';
+}
+function videoBtns(e, cls) {
+  if (e.state !== 'post' || isOff(e)) return '';
+  return `<a class="btn red${cls ? ' ' + cls : ''}" href="${esc(noutubeUrl(e))}">${ico('play')}Ver resumen</a>`;
+}
+function videoAlt(e) {
+  if (e.state !== 'post' || isOff(e)) return '';
+  return `<a class="lnk" href="${esc(ytUrl(e))}" target="_blank" rel="noopener">${ico('ext')}Abrir en YouTube</a>`;
+}
 
 /* ---------- Compartir ---------- */
 function shareText(e) {
@@ -1116,7 +1144,7 @@ const VIEW = {
     if (last && (!main || main.id !== last.id)) {
       const r = resultOf(last);
       html += `<section class="card"><div class="c-h"><span class="tag">Último partido · ${esc(compLabel(last.lg))}</span><span class="res ${r[0]}">${r[1]}</span></div>
-        ${matchRow(last)}<button class="lnk" data-share="${last.id}">${ico('share')}Compartir resultado</button></section>`;
+        ${matchRow(last)}<div class="h-btns" style="margin-top:12px">${videoBtns(last)}<button class="btn ghost" data-share="${last.id}">${ico('share')}Compartir</button></div></section>`;
     }
     if (today && today.events.length) html += `<div class="sec">${ico('live')}Hoy en LaLiga</div><div class="strip">${today.events.map(miniCard).join('')}</div>`;
     return { html };
@@ -1182,7 +1210,8 @@ const VIEW = {
       <div class="h-mid">${side(e.home)}<div class="h-c">${mid}</div>${side(e.away)}</div>
       ${!sc && !isOff(e) ? countdown(e.date) : ''}
       <div class="h-when">${esc(dayLabel(e.date))} · ${hhmm(e.date)}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
-      <div class="h-btns one"><button class="btn ghost" data-share="${e.id}">${ico('share')}Compartir</button></div></section>`;
+      <div class="h-btns${e.state === 'post' && !isOff(e) ? '' : ' one'}">${videoBtns(e)}<button class="btn ghost" data-share="${e.id}">${ico('share')}Compartir</button></div>
+      ${videoAlt(e) ? `<div style="text-align:center">${videoAlt(e)}</div>` : ''}</section>`;
     html += `<div class="mtabs">${[['sum', 'Resumen', 'list'], ['stats', 'Estadísticas', 'stats'], ['line', 'Alineaciones', 'field']]
       .map(([k, l, i]) => `<button class="mt${S.mtab === k ? ' on' : ''}" data-mtab="${k}">${ico(i)}${l}</button>`).join('')}</div>`;
     html += `<div id="mpane">${matchPane(e, sum)}</div>`;
