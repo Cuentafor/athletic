@@ -552,10 +552,11 @@ async function getJSON(u, ttl, persist) {
     const d = await fetchJSON(u);
     mem.set(u, { t: now, d });
     if (persist) storeSet('c:' + u, { t: now, d });
-    S.offline = false;
+    S.lastOk = Date.now(); S.offline = false;
     return d;
   } catch (e) {
-    S.offline = true;
+    /* Un fallo suelto no es estar sin conexión: solo si tampoco ha llegado nada hace poco */
+    S.offline = Date.now() - (S.lastOk || 0) > 15000;
     if (c) return c.d;
     if (persist) { const s = storeGet('c:' + u); if (s && s.d) { mem.set(u, { t: 0, d: s.d }); return s.d; } }
     throw e;
@@ -707,6 +708,15 @@ async function findFav(lg, days, mode) {
 }
 function fallbackDays(dir, n) { const out = []; for (let i = 1; i <= n; i++) out.push(ymd(addDays(new Date(), dir * i))); return out; }
 const FAV_CUPS = () => CONFIG.FAV_LEAGUES.filter(lg => LEAGUES[lg]?.cup);
+/* Próximo partido según el calendario del equipo en cada competición (Liga y Copa).
+   La lista por defecto de la Copa puede seguir en la jornada anterior, por eso no basta con ella. */
+async function schedNext() {
+  const t = todayYMD();
+  const res = await Promise.allSettled(CONFIG.FAV_LEAGUES.map(lg =>
+    getJSON(U.sched(lg, true), 30 * 60e3, true).then(j => (j.events || []).map(e => normEvent(e, lg)))));
+  return res.flatMap(r => r.status === 'fulfilled' ? r.value : [])
+    .filter(e => isFav(e) && e.state === 'pre' && !isOff(e) && ymd(e.date) > t);
+}
 /* Partido de hoy y próximo partido del favorito en todas sus competiciones */
 async function favSummary() {
   const t = todayYMD();
@@ -721,7 +731,7 @@ async function favSummary() {
   });
   let next = null;
   if (!today || today.state === 'post') {
-    const tasks = [findFav(CONFIG.FAV_LEAGUE, cal.length ? cal.filter(d => d > t) : fallbackDays(1, 10), 'next')];
+    const tasks = [findFav(CONFIG.FAV_LEAGUE, cal.length ? cal.filter(d => d > t) : fallbackDays(1, 10), 'next'), schedNext()];
     FAV_CUPS().forEach(lg => tasks.push(defBoard(lg).then(b => b.events.filter(e => isFav(e) && e.state === 'pre' && ymd(e.date) > t))));
     const c = (await Promise.allSettled(tasks)).flatMap(r => r.status === 'fulfilled' ? [].concat(r.value || []) : []).filter(Boolean);
     next = c.sort((a, b) => a.date - b.date)[0] || null;
@@ -859,7 +869,7 @@ function footer() {
 const loadingView = () => `<div class="sk" aria-hidden="true"><div></div><div></div><div></div></div>`;
 const errorView = () => `<div class="warn">${ico('alert')}<span>No se han podido cargar los datos. Revisa la conexión, y la VPN o el bloqueador de anuncios si usas alguno.</span></div>
   <button class="btn red wide" data-act="refresh">${ico('refresh')}Reintentar</button>`;
-const offlineBanner = () => S.offline ? `<div class="warn">${ico('alert')}<span>Sin conexión: se muestran los últimos datos guardados.</span></div>` : '';
+const offlineBanner = () => S.offline ? `<div class="warn">${ico('alert')}<span>Sin conexión con ESPN: se muestran los últimos datos guardados. Si usas VPN o bloqueador de anuncios, prueba a desactivarlos.</span></div>` : '';
 const emptyBox = (icon, text) => `<div class="empty">${ico(icon)}${text}</div>`;
 
 /* ---------- Estadísticas ---------- */
@@ -1338,7 +1348,7 @@ async function show(screen, quiet) {
   try {
     const data = await LOAD[screen]();
     if (tok !== S.tok) return;
-    S.updated = Date.now();
+    if (!S.offline) S.updated = Date.now();
     const v = VIEW[screen](data);
     paintContent((screen !== 'home' ? offlineBanner() : '') + v.html, !quiet);
     if (!quiet && screen === 'club' && S.clubTab === 'season') { const n = $('#nextmatch'); if (n) n.scrollIntoView({ block: 'start' }); }
