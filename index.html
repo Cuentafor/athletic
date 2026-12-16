@@ -273,7 +273,7 @@ a.lnk{text-decoration:none}
 .ssn .sdd{font-family:var(--disp);font-weight:900;font-size:1.5rem;line-height:1}
 .ssn .r-st small{text-align:center}
 .rb{font-family:var(--disp);font-weight:900;font-size:1rem;width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
-.rb.pre{font-family:var(--body);font-size:.72rem;font-weight:700;width:auto;padding:0 8px;color:var(--ink2);background:rgba(255,255,255,.06)}
+.rb.pre{font-family:var(--body);text-align:center;line-height:1.15;font-size:.72rem;font-weight:700;width:auto;padding:0 8px;color:var(--ink2);background:rgba(255,255,255,.06)}
 .next-mark{scroll-margin-top:140px}
 .jnav{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:8px;margin:0 0 6px}
 .jnav .ib{width:52px;height:52px}
@@ -591,7 +591,7 @@ function normEvent(ev, lg) {
     return { id, name, abbr: t.abbreviation || '', logo: logoOf(t), score: scoreOf(c.score), fav: isFavTeam(id, t.displayName) };
   };
   const e = {
-    id: String(ev.id), date: new Date(ev.date), lg,
+    id: String(ev.id), date: new Date(ev.date), lg, tbd: comp.timeValid === false || ev.timeValid === false,
     round: LEAGUES[lg]?.cup ? roundName(ev.season?.slug || comp.altGameNote || '') : '',
     state: type.state || 'pre', name: type.name || '', clock: st.displayClock || '', detail: type.shortDetail || '',
     home: mk(side('home')), away: mk(side('away')), goals, cards: cardsOf(comp.details || []), venue: comp.venue?.fullName || ''
@@ -686,6 +686,9 @@ async function table(lg) {
     };
   }).sort((a, b) => a.rank - b.rank);
 }
+/* ESPN pone una hora provisional (timeValid: false) hasta que se fija el horario oficial */
+const noTime = e => !!e.tbd && e.state === 'pre';
+const hourOf = e => noTime(e) ? 'hora por confirmar' : hhmm(e.date);
 const isOff = e => /POSTPONED|CANCELED|CANCELLED|ABANDONED|SUSPENDED|FORFEIT/i.test(e.name);
 const isHT = e => /HALFTIME/i.test(e.name) || (!/_HALF$|IN_PROGRESS/i.test(e.name) && /^(HT|Halftime)$/i.test(e.detail));
 
@@ -770,7 +773,7 @@ function statusTag(e, big) {
   if (isOff(e)) return `<span class="st off${b}">${/POSTPONED/i.test(e.name) ? 'APLAZADO' : 'SUSPENDIDO'}</span>`;
   if (e.state === 'in') return `<span class="st live${b}"><i class="dot"></i>${esc(liveMin(e))}</span>`;
   if (e.state === 'post') return `<span class="st fin${b}">FINAL</span>`;
-  return `<span class="st${b}">${hhmm(e.date)}</span>`;
+  return `<span class="st${b}">${noTime(e) ? 'POR CONF.' : hhmm(e.date)}</span>`;
 }
 const mref = e => `${e.lg}|${e.id}|${ymd(e.date)}`;
 function matchRow(e) {
@@ -817,14 +820,14 @@ function hero(sum) {
     : `<span class="tag ghost">${ymd(main.date) === todayYMD() ? 'Hoy' : 'Próximo partido'}</span>`;
   const side = x => `<div class="h-t${x.fav ? ' me' : ''}">${crest(x.logo, 'lg')}<span>${esc(x.name)}</span></div>`;
   const mid = sc ? `<div class="h-score">${esc(main.home.score)}<i>:</i>${esc(main.away.score)}</div>`
-    : isOff(main) ? `<div class="h-vs">APLAZADO</div>` : `<div class="h-vs">VS</div><div class="h-time">${hhmm(main.date)}</div>`;
+    : isOff(main) ? `<div class="h-vs">APLAZADO</div>` : `<div class="h-vs">VS</div>${noTime(main) ? '' : `<div class="h-time">${hhmm(main.date)}</div>`}`;
   const playsToday = t && t.state !== 'post';
   const hint = playsToday ? `<div class="hint${S.audioOk ? ' on' : ''}">${ico('bell')}<span class="hint-t">${S.audioOk ? HINT_ON : HINT_OFF}</span></div>` : '';
   return `<section class="hero${main.state === 'in' ? ' live' : ''}${scoreChanged(main) ? ' changed' : ''}">
     <div class="h-top"><span class="tag">${esc(compLabel(main.lg))}${main.round ? ' · ' + esc(main.round) : ''}</span>${right}</div>
     <div class="h-mid">${side(main.home)}<div class="h-c">${mid}</div>${side(main.away)}</div>
-    ${!sc && !isOff(main) ? countdown(main.date) : ''}
-    <div class="h-when">${esc(dayLabel(main.date))} · ${hhmm(main.date)}${main.venue ? ' · ' + esc(main.venue) : ''}</div>
+    ${!sc && !isOff(main) && !noTime(main) ? countdown(main.date) : ''}
+    <div class="h-when">${esc(dayLabel(main.date))} · ${hourOf(main)}${main.venue ? ' · ' + esc(main.venue) : ''}</div>
     ${hint}
     ${main.state === 'post' && !isOff(main) ? `<div class="h-btns one">${videoBtns(main)}</div>` : ''}
     <div class="h-btns"><button class="btn ${main.state === 'post' ? 'ghost' : 'red'}" data-match="${mref(main)}">${ico('stats')}Ver partido</button><button class="btn ghost" data-share="${main.id}">${ico('share')}Compartir</button></div>
@@ -945,7 +948,7 @@ function minuteVal(m) { const x = String(m).match(/(\d+)(?:'?\s*\+\s*(\d+))?/); 
 function timeline(e) {
   if (e.state === 'pre') {
     const today = ymd(e.date) === todayYMD();
-    return emptyBox('clock', `El partido empieza ${today ? 'hoy' : 'el ' + longDate(e.date).toLowerCase()} a las ${hhmm(e.date)}.`);
+    return emptyBox('clock', `El partido empieza ${today ? 'hoy' : 'el ' + longDate(e.date).toLowerCase()}${noTime(e) ? '. La hora está por confirmar' : ' a las ' + hhmm(e.date)}.`);
   }
   const items = [...e.goals.map(g => ({ ...g, k: 'goal' })), ...(e.cards || []).map(c => ({ ...c, k: c.red ? 'red' : 'yellow' }))]
     .sort((a, b) => minuteVal(a.min) - minuteVal(b.min));
@@ -987,7 +990,7 @@ function videoAlt(e) {
 function shareText(e) {
   const goals = [e.home, e.away].filter(t => t.goals && t.goals.length).map(t => `⚽ ${t.name}: ${t.goals.map(g => `${shortName(g.who)} ${g.min}`.trim()).join(', ')}`);
   const line = e.state === 'pre' || isOff(e) ? `${e.home.name} vs ${e.away.name}` : `${e.home.name} ${e.home.score}-${e.away.score} ${e.away.name}`;
-  const st = e.state === 'in' ? `🔴 En directo · ${liveMin(e)}` : e.state === 'post' ? 'Final' : `📅 ${dayLabel(e.date)} · ${hhmm(e.date)}`;
+  const st = e.state === 'in' ? `🔴 En directo · ${liveMin(e)}` : e.state === 'post' ? 'Final' : `📅 ${dayLabel(e.date)} · ${hourOf(e)}`;
   return [`🔴⚪ ${line}`, `${st} · ${compLabel(e.lg)}`, ...goals, '', location.origin + location.pathname].join('\n');
 }
 async function shareEvent(id) {
@@ -1112,7 +1115,7 @@ function seasonView(evs) {
     let badge;
     if (e.state === 'post' && sc) { const r = resultOf(e); badge = `<span class="rb res ${r[0]}">${r[1][0]}</span>`; }
     else if (e.state === 'in') badge = `<span class="st live"><i class="dot"></i></span>`;
-    else badge = `<span class="rb pre">${isOff(e) ? 'APLAZ.' : hhmm(e.date)}</span>`;
+    else badge = `<span class="rb pre">${isOff(e) ? 'APLAZ.' : noTime(e) ? 'POR<br>CONF.' : hhmm(e.date)}</span>`;
     const isNext = !marked && e.state !== 'post';
     if (isNext) marked = true;
     html += `<button class="row ssn${isNext ? ' next-mark fav' : ''}"${isNext ? ' id="nextmatch"' : ''} data-match="${mref(e)}">
@@ -1297,13 +1300,13 @@ const VIEW = {
     const sc = e.state !== 'pre' && !isOff(e);
     const side = x => `<div class="h-t${x.fav ? ' me' : ''}">${crest(x.logo, 'xl')}<span>${esc(x.name)}</span></div>`;
     const mid = sc ? `<div class="h-score">${esc(e.home.score)}<i>:</i>${esc(e.away.score)}</div>`
-      : isOff(e) ? `<div class="h-vs">${/POSTPONED/i.test(e.name) ? 'APLAZADO' : 'SUSPENDIDO'}</div>` : `<div class="h-vs">VS</div><div class="h-time">${hhmm(e.date)}</div>`;
+      : isOff(e) ? `<div class="h-vs">${/POSTPONED/i.test(e.name) ? 'APLAZADO' : 'SUSPENDIDO'}</div>` : `<div class="h-vs">VS</div>${noTime(e) ? '' : `<div class="h-time">${hhmm(e.date)}</div>`}`;
     const right = e.state === 'in' ? statusTag(e, true) : e.state === 'post' ? '<span class="st fin big">FINAL</span>' : `<span class="tag ghost">${esc(dayWord(e.date))}</span>`;
     let html = `<section class="hero${e.state === 'in' ? ' live' : ''}${scoreChanged(e) ? ' changed' : ''}">
       <div class="h-top"><span class="tag">${esc(compLabel(e.lg))}${e.round ? ' · ' + esc(e.round) : ''}</span>${right}</div>
       <div class="h-mid">${side(e.home)}<div class="h-c">${mid}</div>${side(e.away)}</div>
-      ${!sc && !isOff(e) ? countdown(e.date) : ''}
-      <div class="h-when">${esc(dayLabel(e.date))} · ${hhmm(e.date)}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
+      ${!sc && !isOff(e) && !noTime(e) ? countdown(e.date) : ''}
+      <div class="h-when">${esc(dayLabel(e.date))} · ${hourOf(e)}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
       <div class="h-btns${e.state === 'post' && !isOff(e) ? '' : ' one'}">${videoBtns(e)}<button class="btn ghost" data-share="${e.id}">${ico('share')}Compartir</button></div>
       ${videoAlt(e) ? `<div style="text-align:center">${videoAlt(e)}</div>` : ''}</section>`;
     html += `<div class="mtabs">${[['sum', 'Resumen', 'list'], ['stats', 'Estadísticas', 'stats'], ['line', 'Alineaciones', 'field']]
