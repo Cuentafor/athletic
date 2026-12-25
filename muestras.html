@@ -34,6 +34,7 @@ h1{font-family:var(--disp);font-weight:900;font-size:2.4rem;line-height:1;margin
 .glow{background:radial-gradient(420px 300px at 0% 0%,rgba(var(--acc-rgb),.24),transparent 60%),radial-gradient(380px 300px at 110% 0%,rgba(var(--tint-rgb),var(--tint-a)),transparent 62%)}
 .str{background:repeating-linear-gradient(90deg,rgba(var(--k1-rgb),.13) 0 26px,rgba(var(--k2-rgb),.07) 26px 52px);
   -webkit-mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.5) 40%,transparent 80%);mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.5) 40%,transparent 80%)}
+.plain .str{background:repeating-linear-gradient(90deg,rgba(var(--k1-rgb),.16) 0 26px,rgba(var(--k1-rgb),.05) 26px 52px)}
 .cr-faint{inset:auto;left:46%;top:40px;width:300px;height:300px;background:var(--crest) center/contain no-repeat;opacity:.13}
 .cr-top{inset:auto;left:50%;top:-30px;width:360px;height:360px;margin-left:-180px;background:var(--crest) center/contain no-repeat;opacity:.30;
   -webkit-mask-image:linear-gradient(180deg,#000 25%,transparent 92%);mask-image:linear-gradient(180deg,#000 25%,transparent 92%)}
@@ -118,7 +119,7 @@ const V = [
   { n: 2, title: 'Escudo grande arriba', desc: 'El escudo ocupa la parte de arriba y se difumina hacia abajo. Colores de ESPN.', cls: 'glass', layers: ['glow', 'cr-top'], theme: espnTheme },
   { n: 3, title: 'Escudo grande y colores reales', desc: 'Igual que la 2, pero con los colores de la camiseta de cada equipo.', cls: 'glass', layers: ['glow', 'cr-top'], theme: realTheme },
   { n: 4, title: 'Ambiente del escudo', desc: 'El escudo muy desenfocado tiñe el fondo con sus propios colores, sea cual sea el equipo.', cls: 'glass', layers: ['cr-blur', 'shade', 'cr-top'], theme: realTheme },
-  { n: 5, title: 'Escudo en el centro y su camiseta', desc: 'Marca de agua en medio de la pantalla y, detrás, las rayas de su camiseta. Si la camiseta es lisa, como la del Madrid, no hay rayas.', cls: 'glass', layers: ['glow', 'str', 'cr-mid'], theme: realTheme },
+  { n: 5, title: 'Escudo en el centro y su camiseta', desc: 'Marca de agua en medio de la pantalla y, detrás, las rayas de su camiseta. Si la camiseta es lisa, como la del Madrid, las rayas son de su color, tono sobre tono.', cls: 'glass', layers: ['glow', 'str', 'cr-mid'], theme: realTheme },
   { n: 6, title: 'Solo el escudo, sin colores', desc: 'Fondo oscuro neutro y el escudo grande arriba. Los botones en blanco.', cls: 'glass', layers: ['cr-top'], theme: () => ({ acc: '#F2F4F8', tint: '#8A93A8', st2: '#FFFFFF', tintA: .08 }) }
 ];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -126,10 +127,11 @@ function mock(t, v) {
   const th = v.theme(t), rgb = h => (hexRgb(h) || [255, 46, 63]).join(',');
   /* Rayas: con los colores reales, las de la camiseta (y ninguna si es lisa); con los de ESPN, como ahora en la app */
   const kit = th.real ? t.kit : { style: 'stripes', c1: th.acc, c2: th.st2 || '#F2F2F5' };
-  const layers = v.layers.filter(l => l !== 'str' || kit.style === 'stripes');
-  const style = `--acc:${th.acc};--acc-rgb:${rgb(th.acc)};--tint-rgb:${rgb(th.tint)};--tint-a:${th.tintA};--k1-rgb:${rgb(kit.c1)};--k2-rgb:${rgb(kit.c2)};--on-acc:${lum(th.acc) > .6 ? '#0A0A0F' : '#fff'};--crest:url('${logo(t.id)}')`;
+  const layers = v.layers;
+  const solid = kit.style !== 'stripes';   /* camiseta lisa: rayas del mismo color, tono sobre tono */
+  const style = `--acc:${th.acc};--acc-rgb:${rgb(th.acc)};--tint-rgb:${rgb(th.tint)};--tint-a:${th.tintA};--k1-rgb:${rgb(kit.c1)};--k2-rgb:${rgb(solid ? kit.c1 : kit.c2)};--on-acc:${lum(th.acc) > .6 ? '#0A0A0F' : '#fff'};--crest:url('${logo(t.id)}')`;
   const rival = T.find(x => x.id === t.vs);
-  return `<div class="ph ${v.cls}" style="${esc(style)}">${layers.map(l => `<div class="lay ${l}"></div>`).join('')}
+  return `<div class="ph ${v.cls}${solid ? ' plain' : ''}" style="${esc(style)}">${layers.map(l => `<div class="lay ${l}"></div>`).join('')}
     <div class="cnt"><div class="hdr"><img src="${logo(t.id)}" alt=""><div><b>${esc(t.brand)}</b><small>● JUGANDO AHORA</small></div><span class="gear"></span></div>
     <div class="hero"><div class="tag"><span>LALIGA</span><i>● 63'</i></div>
       <div class="mt"><div><img src="${logo(t.id)}" alt="">${esc(t.name)}</div><div class="sc">2<em>:</em>1</div><div><img src="${logo(rival ? rival.id : '86')}" alt="">${esc(rival ? rival.name : 'Rival')}</div></div>
